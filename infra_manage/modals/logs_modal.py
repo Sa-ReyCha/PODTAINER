@@ -4,7 +4,10 @@ from textual.widgets import Button, Label, Log
 from textual.containers import Vertical, Horizontal
 from textual._work_decorator import work
 
-from infra_manage.podman import PodmanClient, PodmanError
+from infra_manage.podman import PodmanError
+from infra_manage.kubernetes import KubeError
+
+_ClientError = (PodmanError, KubeError)
 
 
 class ContainerLogsModal(ModalScreen):
@@ -50,7 +53,7 @@ class ContainerLogsModal(ModalScreen):
             yield Log(id="log-view", highlight=True)
             with Horizontal(classes="footer-row"):
                 yield Label("", id="refresh-status", classes="refresh-label")
-                yield Button("Cerrar", id="close", variant="primary")
+                yield Button("Close", id="close", variant="primary")
 
     def on_mount(self) -> None:
         self._fetch_logs()
@@ -59,11 +62,10 @@ class ContainerLogsModal(ModalScreen):
     @work(thread=True)
     def _fetch_logs(self) -> None:
         try:
-            client: PodmanClient = self.app.client
-            text = client.container_logs(self._cid, tail=200)
+            text = self.app.active_client.container_logs(self._cid, tail=200)
             new_lines = text.splitlines() if text else []
             self.app.call_from_thread(self._update_log, new_lines, None)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self._update_log, None, str(e))
 
     def _update_log(self, lines: list[str] | None, error: str | None) -> None:
@@ -76,7 +78,7 @@ class ContainerLogsModal(ModalScreen):
 
         # only re-render if content changed
         if lines == self._last_lines:
-            status.update(f"[dim]sin cambios — {datetime.now().strftime('%H:%M:%S')}[/dim]")
+            status.update(f"[dim]no changes — {datetime.now().strftime('%H:%M:%S')}[/dim]")
             return
 
         log = self.query_one("#log-view", Log)
@@ -85,7 +87,7 @@ class ContainerLogsModal(ModalScreen):
             log.write_line(line)
 
         self._last_lines = lines or []
-        status.update(f"[green]actualizado — {datetime.now().strftime('%H:%M:%S')}[/green]")
+        status.update(f"[green]updated — {datetime.now().strftime('%H:%M:%S')}[/green]")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         self.dismiss()

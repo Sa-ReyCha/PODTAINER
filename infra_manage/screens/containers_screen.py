@@ -6,6 +6,9 @@ from textual._work_decorator import work
 
 from infra_manage.modals import ConfirmModal, ContainerLogsModal
 from infra_manage.podman import PodmanError
+from infra_manage.kubernetes import KubeError
+
+_ClientError = (PodmanError, KubeError)
 
 
 class ContainersScreen(Widget):
@@ -13,9 +16,9 @@ class ContainersScreen(Widget):
         Binding("s", "start_container", "Start"),
         Binding("S", "stop_container", "Stop"),
         Binding("R", "restart_container", "Restart"),
-        Binding("delete", "remove_container", "Eliminar"),
+        Binding("delete", "remove_container", "Delete"),
         Binding("e", "exec_container", "Exec"),
-        Binding("f", "focus_filter", "Filtrar"),
+        Binding("f", "focus_filter", "Filter"),
     ]
 
     def __init__(self, *args, **kwargs):
@@ -24,13 +27,13 @@ class ContainersScreen(Widget):
         self._filter_pod: str = ""
 
     def compose(self) -> ComposeResult:
-        yield Input(placeholder="Filtrar por pod (Enter para aplicar, Esc para limpiar)...", id="pod-filter")
-        yield Label("Cargando contenedores...", id="containers-status")
+        yield Input(placeholder="Filter by pod (Enter to apply, Esc to clear)...", id="pod-filter")
+        yield Label("Loading containers...", id="containers-status")
         yield DataTable(id="containers-table", cursor_type="row")
 
     def on_mount(self) -> None:
         t = self.query_one("#containers-table", DataTable)
-        t.add_columns("Nombre", "Pod", "Estado", "Imagen", "ID")
+        t.add_columns("Name", "Pod", "State", "Image", "ID")
         self.load_containers()
 
     def refresh_data(self) -> None:
@@ -44,10 +47,10 @@ class ContainersScreen(Widget):
     @work(thread=True)
     def load_containers(self) -> None:
         try:
-            containers = self.app.client.list_all_containers()
+            containers = self.app.active_client.list_all_containers()
             self._all_containers = containers
             self.app.call_from_thread(self._populate_table, containers, None)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self._populate_table, [], str(e))
 
     def _apply_filter(self) -> None:
@@ -69,7 +72,7 @@ class ContainersScreen(Widget):
             status.update(f"[red]Error: {error}[/red]")
             return
 
-        status.update(f"[green]{len(containers)} contenedor(es)[/green]")
+        status.update(f"[green]{len(containers)} container(s)[/green]")
         for c in containers:
             names = c.get("Names", [""])
             name = names[0] if isinstance(names, list) and names else str(names)
@@ -134,16 +137,16 @@ class ContainersScreen(Widget):
     def _run_action(self, cid: str, name: str, action: str) -> None:
         try:
             fn = {
-                "start":   self.app.client.start_container,
-                "stop":    self.app.client.stop_container,
-                "restart": self.app.client.restart_container,
+                "start":   self.app.active_client.start_container,
+                "stop":    self.app.active_client.stop_container,
+                "restart": self.app.active_client.restart_container,
             }[action]
             fn(cid)
             self.app.call_from_thread(
                 self.app.notify, f"'{name}': {action} OK", severity="information"
             )
             self.app.call_from_thread(self.load_containers)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self.app.notify, str(e), severity="error")
 
     def action_remove_container(self) -> None:
@@ -157,19 +160,19 @@ class ContainersScreen(Widget):
                 self._do_remove(cid, name)
 
         self.app.push_screen(
-            ConfirmModal(f"¿Eliminar container '{name}'?"),
+            ConfirmModal(f"Delete container '{name}'?"),
             handle_confirm,
         )
 
     @work(thread=True)
     def _do_remove(self, cid: str, name: str) -> None:
         try:
-            self.app.client.remove_container(cid, force=True)
+            self.app.active_client.remove_container(cid, force=True)
             self.app.call_from_thread(
-                self.app.notify, f"'{name}' eliminado", severity="information"
+                self.app.notify, f"'{name}' deleted", severity="information"
             )
             self.app.call_from_thread(self.load_containers)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self.app.notify, str(e), severity="error")
 
     def action_exec_container(self) -> None:
@@ -177,8 +180,8 @@ class ContainersScreen(Widget):
         if result:
             cid, name = result
             try:
-                self.app.client.exec_container(cid)
-                self.app.notify(f"Abriendo terminal para '{name}'", severity="information")
+                self.app.active_client.exec_container(cid)
+                self.app.notify(f"Opening terminal for '{name}'", severity="information")
             except Exception as e:
                 self.app.notify(str(e), severity="error")
 

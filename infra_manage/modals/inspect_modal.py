@@ -47,7 +47,7 @@ class InspectModal(ModalScreen):
                 language=self._language,
             )
             with Horizontal():
-                yield Button("Cerrar", id="close", variant="primary")
+                yield Button("Close", id="close", variant="primary")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         self.dismiss()

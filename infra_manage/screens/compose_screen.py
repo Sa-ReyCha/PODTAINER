@@ -17,7 +17,7 @@ class ComposeScreen(Widget):
         Binding("R", "compose_restart", "Restart"),
         Binding("p", "compose_pull",    "Pull"),
         Binding("l", "compose_logs",    "Logs"),
-        Binding("f", "show_file",       "Ver archivo"),
+        Binding("f", "show_file",       "View file"),
     ]
 
     def __init__(self, *args, **kwargs):
@@ -25,12 +25,12 @@ class ComposeScreen(Widget):
         self._projects: dict[str, dict] = {}
 
     def compose(self) -> ComposeResult:
-        yield Label("Cargando proyectos compose...", id="compose-status")
+        yield Label("Loading compose projects...", id="compose-status")
         yield DataTable(id="compose-table", cursor_type="row")
 
     def on_mount(self) -> None:
         t = self.query_one("#compose-table", DataTable)
-        t.add_columns("Proyecto", "Servicios", "Corriendo", "Compose file")
+        t.add_columns("Project", "Services", "Running", "Compose file")
         self.load_projects()
 
     def refresh_data(self) -> None:
@@ -70,7 +70,7 @@ class ComposeScreen(Widget):
             status.update(f"[red]Error: {error}[/red]")
             return
 
-        status.update(f"[green]{len(projects)} proyecto(s) compose[/green]")
+        status.update(f"[green]{len(projects)} compose project(s)[/green]")
         for name, info in projects.items():
             running = info["running"]
             total = info["total"]
@@ -121,7 +121,7 @@ class ComposeScreen(Widget):
                 self._run_compose_action(name, info, "down")
 
         self.app.push_screen(
-            ConfirmModal(f"Down '{name}'?\nSe eliminarán containers y redes."),
+            ConfirmModal(f"Down '{name}'?\nContainers and networks will be removed."),
             handle,
         )
 
@@ -147,7 +147,7 @@ class ComposeScreen(Widget):
         result = self._selected_project()
         if result:
             name, info = result
-            self.app.notify(f"Pulling '{name}'... (puede tardar)", severity="information")
+            self.app.notify(f"Pulling '{name}'... (this may take a while)", severity="information")
             self._run_compose_action(name, info, "pull")
 
     def action_compose_logs(self) -> None:
@@ -191,7 +191,7 @@ class ComposeScreen(Widget):
             text = self.app.client.compose_logs(info["dir"], info["file"])
             self.app.call_from_thread(
                 self.app.push_screen,
-                InspectModal(f"Logs compose: {name}", text=text or "(sin logs)"),
+                InspectModal(f"Compose logs: {name}", text=text or "(no logs)"),
             )
         except PodmanError as e:
             self.app.call_from_thread(self.app.notify, str(e), severity="error")

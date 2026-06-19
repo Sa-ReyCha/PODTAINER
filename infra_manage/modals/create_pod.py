@@ -36,15 +36,15 @@ class CreatePodModal(ModalScreen[dict | None]):
 
     def compose(self) -> ComposeResult:
         with Vertical():
-            yield Label("Crear Pod", id="title")
-            yield Label("Nombre:")
-            yield Input(placeholder="mi-pod", id="name")
-            yield Label("Puertos (uno por línea, ej: 8080:80):")
-            yield Label("Dejar vacío si no se necesitan puertos", classes="hint")
+            yield Label("Create Pod", id="title")
+            yield Label("Name:")
+            yield Input(placeholder="my-pod", id="name")
+            yield Label("Ports (one per line, e.g. 8080:80):")
+            yield Label("Leave empty if no ports needed", classes="hint")
             yield Input(placeholder="8080:80", id="ports")
             with Horizontal():
-                yield Button("Crear", id="create", variant="success")
-                yield Button("Cancelar", id="cancel")
+                yield Button("Create", id="create", variant="success")
+                yield Button("Cancel", id="cancel")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "cancel":
@@ -53,7 +53,7 @@ class CreatePodModal(ModalScreen[dict | None]):
 
         name = self.query_one("#name", Input).value.strip()
         if not name:
-            self.query_one("#name", Input).border_title = "¡Nombre requerido!"
+            self.query_one("#name", Input).border_title = "Name is required!"
             return
 
         ports_raw = self.query_one("#ports", Input).value.strip()

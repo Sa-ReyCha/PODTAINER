@@ -12,6 +12,8 @@ build/
 .venv/
 venv/
 env/
+.benv_santi*
+.env_santi/*
 
 # Logs
 *.log

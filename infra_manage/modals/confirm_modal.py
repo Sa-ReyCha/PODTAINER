@@ -34,7 +34,7 @@ class ConfirmModal(ModalScreen[bool]):
         with Vertical():
             yield Label(self._message)
             with Horizontal():
-                yield Button("Sí", id="yes", variant="error")
+                yield Button("Yes", id="yes", variant="error")
                 yield Button("No", id="no", variant="primary")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
