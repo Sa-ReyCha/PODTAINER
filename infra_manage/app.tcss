@@ -18,9 +18,20 @@ PodsScreen,
 VolumesScreen,
 ContainersScreen,
 ComposeScreen,
-StatsScreen {
+StatsScreen,
+KubePodsScreen,
+DeploymentsScreen,
+ServicesScreen,
+IngressScreen,
+SecretsScreen,
+ConfigMapsScreen {
     height: 1fr;
     layout: vertical;
+}
+
+PodmanView,
+KubernetesView {
+    height: 1fr;
 }
 
 /* ── Tables ──────────────────────────────────────────────────────────── */
@@ -78,3 +89,150 @@ StatusBar {
 ModalScreen {
     background: $background 60%;
 }
+
+/* ── Welcome Screen ──────────────────────────────────────────────────── */
+
+WelcomeScreen {
+    align: center middle;
+    layout: vertical;
+}
+
+#welcome-logo {
+    color: $accent;
+    text-style: bold;
+    content-align: center middle;
+    width: 100%;
+    margin-bottom: 1;
+}
+
+#welcome-subtitle {
+    content-align: center middle;
+    width: 100%;
+    color: $text;
+    margin-bottom: 0;
+}
+
+#welcome-version {
+    content-align: center middle;
+    width: 100%;
+    color: $text-muted;
+    margin-bottom: 2;
+}
+
+WelcomeScreen Button {
+    width: auto;
+    min-width: 24;
+}
+
+#welcome-hint {
+    content-align: center middle;
+    width: 100%;
+    color: $text-muted;
+    margin-top: 1;
+}
+
+/* ── Backend Select Screen ───────────────────────────────────────────── */
+
+BackendSelectScreen {
+    align: center middle;
+    layout: vertical;
+}
+
+#backend-title {
+    content-align: center middle;
+    width: 100%;
+    text-style: bold;
+    color: $text;
+    margin-bottom: 1;
+}
+
+#backend-subtitle {
+    content-align: center middle;
+    width: 100%;
+    color: $text-muted;
+    margin-bottom: 2;
+}
+
+BackendSelectScreen Button {
+    width: 32;
+    margin-bottom: 0;
+}
+
+#label-podman,
+#label-kube {
+    content-align: center middle;
+    width: 100%;
+    color: $text-muted;
+    margin-bottom: 1;
+}
+
+BackendSelectScreen Button {
+    width: auto;
+    min-width: 32;
+}
+
+/* ── Kube Setup Screen ───────────────────────────────────────────────── */
+
+KubeSetupScreen {
+    align: center middle;
+    layout: vertical;
+}
+
+#kube-title {
+    content-align: center middle;
+    width: 60;
+    text-style: bold;
+    color: $text;
+    margin-bottom: 2;
+}
+
+.kube-label {
+    width: 60;
+    color: $text-muted;
+    margin-bottom: 0;
+}
+
+KubeSetupScreen Input {
+    width: 60;
+    margin-bottom: 0;
+}
+
+KubeSetupScreen Select {
+    width: 60;
+    margin-bottom: 0;
+}
+
+#btn-default-path {
+    width: 28;
+    margin-bottom: 2;
+}
+
+#btn-save {
+    width: 32;
+    margin-top: 2;
+    margin-bottom: 1;
+}
+
+#kube-status {
+    width: 60;
+    color: $text-muted;
+    content-align: center middle;
+}
+
+#kube-auth-hint {
+    width: 60;
+    color: $text-muted;
+    margin-bottom: 0;
+}
+
+#btn-run-auth {
+    width: 28;
+    margin-bottom: 0;
+}
+
+#kube-auth-status {
+    width: 60;
+    color: $success;
+    margin-bottom: 1;
+}
+

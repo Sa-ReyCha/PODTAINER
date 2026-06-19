@@ -5,6 +5,9 @@ from textual.widgets import DataTable, Label
 from textual._work_decorator import work
 
 from infra_manage.podman import PodmanError
+from infra_manage.kubernetes import KubeError
+
+_ClientError = (PodmanError, KubeError)
 
 
 class StatsScreen(Widget):
@@ -13,12 +16,12 @@ class StatsScreen(Widget):
     ]
 
     def compose(self) -> ComposeResult:
-        yield Label("Cargando stats... (auto-refresh 5s)", id="stats-status")
+        yield Label("Loading stats... (auto-refresh 5s)", id="stats-status")
         yield DataTable(id="stats-table", cursor_type="row")
 
     def on_mount(self) -> None:
         t = self.query_one("#stats-table", DataTable)
-        t.add_columns("Container", "CPU %", "Mem uso", "Mem %", "Net I/O", "Block I/O", "PIDs")
+        t.add_columns("Container", "CPU %", "Mem usage", "Mem %", "Net I/O", "Block I/O", "PIDs")
         self.load_stats()
         self.set_interval(5, self.load_stats)
 
@@ -31,9 +34,9 @@ class StatsScreen(Widget):
     @work(thread=True)
     def load_stats(self) -> None:
         try:
-            stats = self.app.client.container_stats()
+            stats = self.app.active_client.container_stats()
             self.app.call_from_thread(self._populate_table, stats, None)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self._populate_table, [], str(e))
 
     def _populate_table(self, stats: list[dict], error: str | None) -> None:
@@ -55,8 +58,8 @@ class StatsScreen(Widget):
                    or s.get("pids", "0") not in ("0", "")]
 
         status.update(
-            f"[green]{len(running)} corriendo[/green] / {len(stats)} total"
-            f"  —  actualizado {ts}  (auto 5s)"
+            f"[green]{len(running)} running[/green] / {len(stats)} total"
+            f"  —  updated {ts}  (auto 5s)"
         )
 
         for s in stats:

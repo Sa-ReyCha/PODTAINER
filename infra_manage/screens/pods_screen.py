@@ -7,6 +7,9 @@ from textual._work_decorator import work
 
 from infra_manage.modals import ConfirmModal, CreatePodModal, InspectModal
 from infra_manage.podman import PodmanError
+from infra_manage.kubernetes import KubeError
+
+_ClientError = (PodmanError, KubeError)
 
 
 class PodsScreen(Widget):
@@ -15,10 +18,10 @@ class PodsScreen(Widget):
         Binding("S", "stop_pod", "Stop"),
         Binding("r", "restart_pod", "Restart"),
         Binding("k", "kill_pod", "Kill"),
-        Binding("p", "toggle_pause", "Pausa/Reanudar"),
+        Binding("p", "toggle_pause", "Pause/Resume"),
         Binding("c", "view_containers", "Containers"),
-        Binding("n", "new_pod", "Nuevo pod"),
-        Binding("delete", "remove_pod", "Eliminar"),
+        Binding("n", "new_pod", "New pod"),
+        Binding("delete", "remove_pod", "Delete"),
     ]
 
     class SwitchToContainers(Message):
@@ -27,12 +30,12 @@ class PodsScreen(Widget):
             self.pod_name = pod_name
 
     def compose(self) -> ComposeResult:
-        yield Label("Cargando pods...", id="pods-status")
+        yield Label("Loading pods...", id="pods-status")
         yield DataTable(id="pods-table", cursor_type="row")
 
     def on_mount(self) -> None:
         t = self.query_one("#pods-table", DataTable)
-        t.add_columns("Nombre", "Estado", "Containers", "Creado", "ID")
+        t.add_columns("Name", "State", "Containers", "Created", "ID")
         self.load_pods()
 
     def refresh_data(self) -> None:
@@ -41,9 +44,9 @@ class PodsScreen(Widget):
     @work(thread=True)
     def load_pods(self) -> None:
         try:
-            pods = self.app.client.list_pods()
+            pods = self.app.active_client.list_pods()
             self.app.call_from_thread(self._populate_table, pods, None)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self._populate_table, [], str(e))
 
     def _populate_table(self, pods: list[dict], error: str | None) -> None:
@@ -87,12 +90,12 @@ class PodsScreen(Widget):
     @work(thread=True)
     def _do_inspect(self, name: str) -> None:
         try:
-            data = self.app.client.inspect_pod(name)
+            data = self.app.active_client.inspect_pod(name)
             self.app.call_from_thread(
                 self.app.push_screen,
                 InspectModal(f"Pod: {name}", data),
             )
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self.app.notify, str(e), severity="error")
 
     def action_start_pod(self) -> None:
@@ -131,7 +134,7 @@ class PodsScreen(Widget):
     @work(thread=True)
     def _run_pod_action(self, name: str, action: str) -> None:
         try:
-            client = self.app.client
+            client = self.app.active_client
             fn = {
                 "start": client.start_pod,
                 "stop": client.stop_pod,
@@ -145,7 +148,7 @@ class PodsScreen(Widget):
                 self.app.notify, f"Pod '{name}': {action} OK", severity="information"
             )
             self.app.call_from_thread(self.load_pods)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self.app.notify, str(e), severity="error")
 
     def action_view_containers(self) -> None:
@@ -163,12 +166,12 @@ class PodsScreen(Widget):
     @work(thread=True)
     def _create_pod(self, name: str, ports: list[str]) -> None:
         try:
-            self.app.client.create_pod(name, ports)
+            self.app.active_client.create_pod(name, ports)
             self.app.call_from_thread(
-                self.app.notify, f"Pod '{name}' creado", severity="information"
+                self.app.notify, f"Pod '{name}' created", severity="information"
             )
             self.app.call_from_thread(self.load_pods)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self.app.notify, str(e), severity="error")
 
     def action_remove_pod(self) -> None:
@@ -181,17 +184,17 @@ class PodsScreen(Widget):
                 self._do_remove_pod(name)
 
         self.app.push_screen(
-            ConfirmModal(f"¿Eliminar pod '{name}'?\nEsta acción no se puede deshacer."),
+            ConfirmModal(f"Delete pod '{name}'?\nThis action cannot be undone."),
             handle_confirm,
         )
 
     @work(thread=True)
     def _do_remove_pod(self, name: str) -> None:
         try:
-            self.app.client.remove_pod(name, force=True)
+            self.app.active_client.remove_pod(name, force=True)
             self.app.call_from_thread(
-                self.app.notify, f"Pod '{name}' eliminado", severity="information"
+                self.app.notify, f"Pod '{name}' deleted", severity="information"
             )
             self.app.call_from_thread(self.load_pods)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self.app.notify, str(e), severity="error")

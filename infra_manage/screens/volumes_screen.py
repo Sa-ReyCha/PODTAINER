@@ -6,22 +6,25 @@ from textual._work_decorator import work
 
 from infra_manage.modals import ConfirmModal, CreateVolumeModal, InspectModal
 from infra_manage.podman import PodmanError
+from infra_manage.kubernetes import KubeError
+
+_ClientError = (PodmanError, KubeError)
 
 
 class VolumesScreen(Widget):
     BINDINGS = [
-        Binding("n", "new_volume", "Nuevo volumen"),
-        Binding("delete", "remove_volume", "Eliminar"),
-        Binding("P", "prune_volumes", "Purgar sin usar"),
+        Binding("n", "new_volume", "New volume"),
+        Binding("delete", "remove_volume", "Delete"),
+        Binding("P", "prune_volumes", "Prune unused"),
     ]
 
     def compose(self) -> ComposeResult:
-        yield Label("Cargando volúmenes...", id="volumes-status")
+        yield Label("Loading volumes...", id="volumes-status")
         yield DataTable(id="volumes-table", cursor_type="row")
 
     def on_mount(self) -> None:
         t = self.query_one("#volumes-table", DataTable)
-        t.add_columns("Nombre", "Driver", "Punto de montaje", "Creado")
+        t.add_columns("Name", "Driver", "Mount point", "Created")
         self.load_volumes()
 
     def refresh_data(self) -> None:
@@ -30,9 +33,9 @@ class VolumesScreen(Widget):
     @work(thread=True)
     def load_volumes(self) -> None:
         try:
-            volumes = self.app.client.list_volumes()
+            volumes = self.app.active_client.list_volumes()
             self.app.call_from_thread(self._populate_table, volumes, None)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self._populate_table, [], str(e))
 
     def _populate_table(self, volumes: list[dict], error: str | None) -> None:
@@ -44,7 +47,7 @@ class VolumesScreen(Widget):
             status.update(f"[red]Error: {error}[/red]")
             return
 
-        status.update(f"[green]{len(volumes)} volumen(es)[/green]")
+        status.update(f"[green]{len(volumes)} volume(s)[/green]")
         for v in volumes:
             name = v.get("Name", "")
             driver = v.get("Driver", "local")
@@ -77,12 +80,12 @@ class VolumesScreen(Widget):
     @work(thread=True)
     def _do_inspect(self, name: str) -> None:
         try:
-            data = self.app.client.inspect_volume(name)
+            data = self.app.active_client.inspect_volume(name)
             self.app.call_from_thread(
                 self.app.push_screen,
-                InspectModal(f"Volumen: {name}", data),
+                InspectModal(f"Volume: {name}", data),
             )
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self.app.notify, str(e), severity="error")
 
     def action_new_volume(self) -> None:
@@ -95,12 +98,12 @@ class VolumesScreen(Widget):
     @work(thread=True)
     def _create_volume(self, name: str, driver: str, labels: dict) -> None:
         try:
-            self.app.client.create_volume(name, driver, labels)
+            self.app.active_client.create_volume(name, driver, labels)
             self.app.call_from_thread(
-                self.app.notify, f"Volumen '{name}' creado", severity="information"
+                self.app.notify, f"Volume '{name}' created", severity="information"
             )
             self.app.call_from_thread(self.load_volumes)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self.app.notify, str(e), severity="error")
 
     def action_remove_volume(self) -> None:
@@ -113,19 +116,19 @@ class VolumesScreen(Widget):
                 self._do_remove_volume(name)
 
         self.app.push_screen(
-            ConfirmModal(f"¿Eliminar volumen '{name}'?\nSe perderán todos los datos."),
+            ConfirmModal(f"Delete volume '{name}'?\nAll data will be lost."),
             handle_confirm,
         )
 
     @work(thread=True)
     def _do_remove_volume(self, name: str) -> None:
         try:
-            self.app.client.remove_volume(name)
+            self.app.active_client.remove_volume(name)
             self.app.call_from_thread(
-                self.app.notify, f"Volumen '{name}' eliminado", severity="information"
+                self.app.notify, f"Volume '{name}' deleted", severity="information"
             )
             self.app.call_from_thread(self.load_volumes)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self.app.notify, str(e), severity="error")
 
     def action_prune_volumes(self) -> None:
@@ -134,16 +137,16 @@ class VolumesScreen(Widget):
                 self._do_prune()
 
         self.app.push_screen(
-            ConfirmModal("¿Purgar TODOS los volúmenes sin usar?\nEsta acción no se puede deshacer."),
+            ConfirmModal("Prune ALL unused volumes?\nThis action cannot be undone."),
             handle_confirm,
         )
 
     @work(thread=True)
     def _do_prune(self) -> None:
         try:
-            out = self.app.client.prune_volumes()
-            msg = out if out else "Purgado completado (nada que eliminar)"
+            out = self.app.active_client.prune_volumes()
+            msg = out if out else "Prune complete (nothing to remove)"
             self.app.call_from_thread(self.app.notify, msg, severity="information")
             self.app.call_from_thread(self.load_volumes)
-        except PodmanError as e:
+        except _ClientError as e:
             self.app.call_from_thread(self.app.notify, str(e), severity="error")

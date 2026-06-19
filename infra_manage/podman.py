@@ -34,11 +34,11 @@ class PodmanClient:
             self._run(["system", "info"], timeout=5)
             return True, ""
         except FileNotFoundError:
-            return False, "Podman no encontrado. Instalar con: brew install podman"
+            return False, "Podman not found. Install with: brew install podman"
         except PodmanError as e:
             return False, str(e)
         except subprocess.TimeoutExpired:
-            return False, "Timeout conectando a Podman. ¿Está corriendo? podman machine start"
+            return False, "Timeout connecting to Podman. Is it running? podman machine start"
 
     # ── pods ──────────────────────────────────────────────────────────────
 
@@ -140,7 +140,7 @@ class PodmanClient:
             )
             return result.stdout + result.stderr
         except subprocess.TimeoutExpired:
-            raise PodmanError("Timeout obteniendo logs")
+            raise PodmanError("Timeout fetching logs")
         except Exception as e:
             logging.error("container_logs error: %s", e)
             raise PodmanError(str(e))
@@ -155,7 +155,7 @@ class PodmanClient:
         else:
             # On Linux/server: print the command for the user to run manually
             raise PodmanError(
-                f"Exec en servidor: corre manualmente →  podman exec -it {cid} /bin/sh"
+                f"Exec on server: run manually →  podman exec -it {cid} /bin/sh"
             )
 
     # ── compose ───────────────────────────────────────────────────────────
@@ -202,9 +202,9 @@ class PodmanClient:
         except PodmanError:
             raise
         except subprocess.TimeoutExpired:
-            raise PodmanError(f"Timeout ejecutando: {' '.join(args)}")
+            raise PodmanError(f"Timeout running: {' '.join(args)}")
         except FileNotFoundError:
-            raise PodmanError(f"docker-compose no encontrado en: {compose_bin}")
+            raise PodmanError(f"docker-compose not found at: {compose_bin}")
         except Exception as e:
             logging.error("_run_compose error: %s", e)
             raise PodmanError(str(e))
@@ -225,9 +225,9 @@ class PodmanClient:
         except PodmanError:
             raise
         except subprocess.TimeoutExpired:
-            raise PodmanError(f"Timeout ejecutando: {' '.join(args)}")
+            raise PodmanError(f"Timeout running: {' '.join(args)}")
         except FileNotFoundError:
-            raise PodmanError(f"Podman no encontrado en: {self.podman}")
+            raise PodmanError(f"Podman not found at: {self.podman}")
         except Exception as e:
             logging.error("_run error args=%s: %s", args, e)
             raise PodmanError(str(e))
@@ -239,4 +239,4 @@ class PodmanClient:
         try:
             return json.loads(raw)
         except json.JSONDecodeError as e:
-            raise PodmanError(f"JSON inválido de podman: {e}")
+            raise PodmanError(f"Invalid JSON from podman: {e}")
